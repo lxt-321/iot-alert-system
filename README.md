@@ -1,3 +1,5 @@
+<p align="center"><img src="cover.png" alt="IoT Alert System" width="100%"></p>
+
 ![IoT Alert System](docs/cover.png)
 
 ![System Architecture](docs/architecture.png)
