@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IoT告警管理后台</title>
+<style>
+  /* ── 全局样式 ── */
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --card-hover: #263548;
+    --border: #334155;
+    --text: #e2e8f0;
+    --text-muted: #94a3b8;
+    --primary: #3b82f6;
+    --primary-hover: #60a5fa;
+    --danger: #ef4444;
+    --warning: #f59e0b;
+    --success: #10b981;
+    --p0: #ef4444;
+    --p1: #f97316;
+    --p2: #eab308;
+    --p3: #3b82f6;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* ── 顶部导航 ── */
+  .navbar { background: var(--card); border-bottom: 1px solid var(--border); padding: 16px 32px; display: flex; align-items: center; justify-content: space-between; }
+  .navbar h1 { font-size: 20px; font-weight: 600; color: var(--primary); }
+  .navbar .status { font-size: 13px; color: var(--text-muted); display: flex; align-items: center; gap: 16px; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .dot-green { background: var(--success); box-shadow: 0 0 6px var(--success); animation: pulse 2s infinite; }
+  .dot-red { background: var(--danger); }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+  /* ── 主容器 ── */
+  .container { max-width: 1400px; margin: 0 auto; padding: 24px; }
+
+  /* ── 统计卡片 ── */
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+  .stat-card .label { font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
+  .stat-card .value { font-size: 28px; font-weight: 700; }
+  .stat-card.online .value { color: var(--success); }
+  .stat-card.offline .value { color: var(--text-muted); }
+  .stat-card.p0 .value { color: var(--p0); }
+  .stat-card.p1 .value { color: var(--p1); }
+  .stat-card.p2 .value { color: var(--p2); }
+  .stat-card.p3 .value { color: var(--p3); }
+
+  /* ── 两栏布局 ── */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  @media (max-width: 900px) { .two-col { grid-template-columns: 1fr; } }
+
+  /* ── 卡片通用 ── */
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .panel-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 14px; }
+  .panel-body { padding: 16px 20px; }
+
+  /* ── 告警列表 ── */
+  .alert-list { max-height: 400px; overflow-y: auto; }
+  .alert-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); animation: slideIn 0.3s ease; }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: translateX(0); } }
+  .alert-item:last-child { border-bottom: none; }
+  .alert-badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 4px; white-space: nowrap; flex-shrink: 0; min-width: 36px; text-align: center; }
+  .badge-P0 { background: rgba(239,68,68,0.15); color: var(--p0); border: 1px solid rgba(239,68,68,0.3); }
+  .badge-P1 { background: rgba(249,115,22,0.15); color: var(--p1); border: 1px solid rgba(249,115,22,0.3); }
+  .badge-P2 { background: rgba(234,179,8,0.15); color: var(--p2); border: 1px solid rgba(234,179,8,0.3); }
+  .badge-P3 { background: rgba(59,130,246,0.15); color: var(--p3); border: 1px solid rgba(59,130,246,0.3); }
+  .alert-content { flex: 1; }
+  .alert-message { font-size: 13px; color: var(--text); line-height: 1.4; }
+  .alert-time { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+  .alert-actions { display: flex; gap: 6px; }
+  .btn { font-size: 12px; padding: 4px 10px; border: none; border-radius: 6px; cursor: pointer; transition: all 0.2s; font-family: inherit; }
+  .btn-ack { background: rgba(59,130,246,0.15); color: var(--primary); border: 1px solid rgba(59,130,246,0.3); }
+  .btn-ack:hover { background: rgba(59,130,246,0.3); }
+  .btn-resolve { background: rgba(16,185,129,0.15); color: var(--success); border: 1px solid rgba(16,185,129,0.3); }
+  .btn-resolve:hover { background: rgba(16,185,129,0.3); }
+
+  /* ── 告警规则 ── */
+  .rule-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .rule-item:last-child { border-bottom: none; }
+  .rule-info { font-size: 13px; }
+  .rule-name { font-weight: 500; margin-bottom: 2px; }
+  .rule-condition { font-size: 12px; color: var(--text-muted); }
+  .rule-toggle { position: relative; width: 40px; height: 22px; }
+  .rule-toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle-slider { position: absolute; cursor: pointer; inset: 0; background: var(--border); border-radius: 11px; transition: 0.3s; }
+  .toggle-slider:before { content: ''; position: absolute; height: 16px; width: 16px; left: 3px; bottom: 3px; background: white; border-radius: 50%; transition: 0.3s; }
+  .rule-toggle input:checked + .toggle-slider { background: var(--primary); }
+  .rule-toggle input:checked + .toggle-slider:before { transform: translateX(18px); }
+
+  /* ── 设备列表 ── */
+  .device-list { max-height: 400px; overflow-y: auto; }
+  .device-item { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .device-item:last-child { border-bottom: none; }
+  .device-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .dot-online { background: var(--success); box-shadow: 0 0 6px var(--success); }
+  .dot-offline { background: #475569; }
+  .device-name { font-size: 13px; font-weight: 500; flex: 1; }
+  .device-code { font-size: 11px; color: var(--text-muted); }
+  .device-online { font-size: 11px; padding: 2px 8px; border-radius: 4px; }
+  .online-tag { background: rgba(16,185,129,0.15); color: var(--success); }
+  .offline-tag { background: rgba(71,85,105,0.3); color: var(--text-muted); }
+
+  /* ── 空状态 ── */
+  .empty { text-align: center; padding: 40px 20px; color: var(--text-muted); font-size: 13px; }
+  .empty-icon { font-size: 32px; margin-bottom: 8px; opacity: 0.5; }
+
+  /* ── 实时通知toast ── */
+  #toast-container { position: fixed; top: 80px; right: 20px; z-index: 1000; display: flex; flex-direction: column; gap: 8px; }
+  .toast { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; min-width: 280px; animation: toastIn 0.3s ease, toastOut 0.3s ease 4.7s forwards; }
+  .toast-title { font-weight: 600; font-size: 13px; margin-bottom: 4px; }
+  .toast-body { font-size: 12px; color: var(--text-muted); }
+  @keyframes toastIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+  @keyframes toastOut { to { opacity: 0; transform: translateX(20px); } }
+</style>
+</head>
+<body>
+
+<!-- 顶部导航 -->
+<div class="navbar">
+  <h1>🏭 IoT告警管理平台</h1>
+  <div class="status">
+    <span><span class="status-dot" id="ws-dot"></span> <span id="ws-status">连接中...</span></span>
+    <span>🔗 API: <span id="api-status">检测中</span></span>
+    <span>⏰ <span id="clock"></span></span>
+  </div>
+</div>
+
+<!-- 主内容 -->
+<div class="container">
+
+  <!-- 统计卡片 -->
+  <div class="stats-grid">
+    <div class="stat-card online">
+      <div class="label">在线设备</div>
+      <div class="value" id="stat-online">-</div>
+    </div>
+    <div class="stat-card offline">
+      <div class="label">离线设备</div>
+      <div class="value" id="stat-offline">-</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">活跃告警</div>
+      <div class="value" id="stat-active">-</div>
+    </div>
+    <div class="stat-card p0">
+      <div class="label">🔴 P0 紧急</div>
+      <div class="value" id="stat-p0">-</div>
+    </div>
+    <div class="stat-card p1">
+      <div class="label">🟠 P1 高危</div>
+      <div class="value" id="stat-p1">-</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">告警规则</div>
+      <div class="value" id="stat-rules">-</div>
+    </div>
+  </div>
+
+  <!-- 两栏 -->
+  <div class="two-col">
+
+    <!-- 左栏：告警记录 -->
+    <div class="panel">
+      <div class="panel-header">
+        <span>⚠️ 实时告警</span>
+        <button class="btn btn-ack" onclick="refreshAlerts()">🔄 刷新</button>
+      </div>
+      <div class="panel-body">
+        <div class="alert-list" id="alert-list">
+          <div class="empty"><div class="empty-icon">📭</div>暂无告警记录</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右栏：设备状态 -->
+    <div class="panel">
+      <div class="panel-header">
+        <span>📡 设备状态</span>
+        <button class="btn btn-ack" onclick="refreshDevices()">🔄 刷新</button>
+      </div>
+      <div class="panel-body">
+        <div class="device-list" id="device-list">
+          <div class="empty"><div class="empty-icon">📡</div>加载中...</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- 告警规则管理 -->
+  <div class="panel" style="margin-top: 24px;">
+    <div class="panel-header">
+      <span>📋 告警规则</span>
+      <button class="btn btn-ack" onclick="showAddRuleModal()">+ 添加规则</button>
+    </div>
+    <div class="panel-body">
+      <div id="rule-list" class="alert-list"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Toast通知容器 -->
+<div id="toast-container"></div>
+
+<script>
+const API = 'http://localhost:8000';
+let ws = null;
+
+// ── 时钟 ──
+function updateClock() {
+  document.getElementById('clock').textContent = new Date().toLocaleTimeString('zh-CN');
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ── API请求 ──
+async function api(url, options = {}) {
+  try {
+    const r = await fetch(API + url, options);
+    document.getElementById('api-status').textContent = '正常';
+    return r.json();
+  } catch {
+    document.getElementById('api-status').textContent = '离线';
+    return null;
+  }
+}
+
+// ── 加载仪表盘数据 ──
+async function loadDashboard() {
+  const data = await api('/api/stats/dashboard');
+  if (!data) return;
+  document.getElementById('stat-online').textContent = data.online_devices;
+  document.getElementById('stat-offline').textContent = data.offline_devices;
+  document.getElementById('stat-active').textContent = data.active_alerts;
+  document.getElementById('stat-p0').textContent = data.p0_alerts;
+  document.getElementById('stat-p1').textContent = data.p1_alerts;
+  document.getElementById('stat-rules').textContent = `${data.enabled_rules}/${data.total_rules}`;
+}
+
+// ── 加载告警记录 ──
+async function refreshAlerts() {
+  const data = await api('/api/alerts/records?page_size=50');
+  const container = document.getElementById('alert-list');
+  if (!data || !data.records || data.records.length === 0) {
+    container.innerHTML = '<div class="empty"><div class="empty-icon">📭</div>暂无告警记录</div>';
+    return;
+  }
+  container.innerHTML = data.records.map(r => `
+    <div class="alert-item" id="alert-${r.id}">
+      <span class="alert-badge badge-${r.alert_level}">${r.alert_level}</span>
+      <div class="alert-content">
+        <div class="alert-message">${r.alert_message}</div>
+        <div class="alert-time">⏰ ${new Date(r.created_at).toLocaleString('zh-CN')} · ${r.device_code}</div>
+      </div>
+      <div class="alert-actions">
+        ${r.alert_status === 'triggered' ? `<button class="btn btn-ack" onclick="ackAlert(${r.id})">确认</button>` : ''}
+        ${r.alert_status !== 'resolved' ? `<button class="btn btn-resolve" onclick="resolveAlert(${r.id})">解决</button>` : ''}
+      </div>
+    </div>
+  `).join('');
+}
+
+// ── 加载设备列表 ──
+async function refreshDevices() {
+  const data = await api('/api/devices?page_size=100');
+  const container = document.getElementById('device-list');
+  if (!data || !data.devices) return;
+  container.innerHTML = data.devices.map(d => `
+    <div class="device-item">
+      <span class="device-dot ${d.is_online ? 'dot-online' : 'dot-offline'}"></span>
+      <div>
+        <div class="device-name">${d.device_name}</div>
+        <div class="device-code">${d.device_code} · ${d.device_type}</div>
+      </div>
+      <span class="device-online ${d.is_online ? 'online-tag' : 'offline-tag'}">${d.is_online ? '在线' : '离线'}</span>
+    </div>
+  `).join('');
+}
+
+// ── 加载告警规则 ──
+async function refreshRules() {
+  const data = await api('/api/alerts/rules');
+  const container = document.getElementById('rule-list');
+  if (!data) return;
+  container.innerHTML = data.map(r => `
+    <div class="rule-item">
+      <div class="rule-info">
+        <div class="rule-name">${r.rule_name}</div>
+        <div class="rule-condition">${r.metric} ${r.operator} ${r.threshold} · ${r.alert_level} · ${r.target_device_code || '全局'}</div>
+      </div>
+      <label class="rule-toggle">
+        <input type="checkbox" ${r.is_enabled ? 'checked' : ''} onchange="toggleRule(${r.id}, this.checked)">
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+  `).join('');
+}
+
+// ── 确认告警 ──
+async function ackAlert(id) {
+  await api(`/api/alerts/records/${id}/acknowledge`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ acknowledged_by: 'admin' }),
+  });
+  refreshAlerts();
+  loadDashboard();
+}
+
+// ── 解决告警 ──
+async function resolveAlert(id) {
+  await api(`/api/alerts/records/${id}/resolve`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ resolved_by: 'admin', resolution_note: '已在管理后台处理' }),
+  });
+  refreshAlerts();
+  loadDashboard();
+}
+
+// ── 开关规则 ──
+async function toggleRule(id, enabled) {
+  await api(`/api/alerts/rules/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ is_enabled: enabled }),
+  });
+}
+
+// ── 添加规则 ──
+async function showAddRuleModal() {
+  const metric = prompt('监控指标 (temperature/humidity/voltage/signal_strength/cpu_usage/memory_usage):');
+  if (!metric) return;
+  const operator = prompt('比较操作符 (>/</>=/<=):');
+  if (!operator) return;
+  const threshold = prompt('阈值:');
+  if (!threshold) return;
+  const level = prompt('告警级别 (P0/P1/P2/P3):');
+  if (!level) return;
+
+  const resp = await fetch(API + '/api/alerts/rules', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      rule_name: `${metric} ${operator} ${threshold}`,
+      metric, operator, threshold: parseFloat(threshold),
+      alert_level: level.toUpperCase(),
+      cooldown_seconds: 300,
+    }),
+  });
+  const result = await resp.json();
+  alert(result.rule_name ? '规则创建成功' : '创建失败');
+  refreshRules();
+}
+
+// ── Toast通知 ──
+function showToast(title, body, level = 'info') {
+  const container = document.getElementById('toast-container');
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  const colors = { P0: '#ef4444', P1: '#f97316', P2: '#eab308', P3: '#3b82f6' };
+  toast.innerHTML = `
+    <div class="toast-title" style="color:${colors[level]||'#e2e8f0'}">${title}</div>
+    <div class="toast-body">${body}</div>
+  `;
+  container.appendChild(toast);
+  setTimeout(() => toast.remove(), 5000);
+}
+
+// ── WebSocket连接 ──
+function connectWebSocket() {
+  const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(`${protocol}//${location.host}/ws`);
+
+  ws.onopen = () => {
+    document.getElementById('ws-dot').className = 'status-dot dot-green';
+    document.getElementById('ws-status').textContent = '已连接';
+  };
+
+  ws.onmessage = (event) => {
+    try {
+      const msg = JSON.parse(event.data);
+      if (msg.type === 'alert') {
+        showToast(`⚠️ ${msg.data.alert_level} 告警`, msg.data.alert_message, msg.data.alert_level);
+        refreshAlerts();
+        loadDashboard();
+      } else if (msg.type === 'device_online') {
+        refreshDevices();
+        loadDashboard();
+      }
+    } catch {}
+  };
+
+  ws.onclose = () => {
+    document.getElementById('ws-dot').className = 'status-dot dot-red';
+    document.getElementById('ws-status').textContent = '断开，重新连接...';
+    setTimeout(connectWebSocket, 3000);
+  };
+
+  ws.onerror = () => ws.close();
+}
+
+// ── 初始化 ──
+async function init() {
+  connectWebSocket();
+  await loadDashboard();
+  await refreshAlerts();
+  await refreshDevices();
+  await refreshRules();
+  setInterval(loadDashboard, 15000);
+  setInterval(refreshAlerts, 15000);
+  setInterval(refreshDevices, 15000);
+}
+
+init();
+</script>
+</body>
+</html>
