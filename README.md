@@ -4,6 +4,11 @@
 
 ![System Architecture](docs/architecture.png)
 
+<p align="center">
+  <img src="https://github-readme-stats.vercel.app/api?username=lxt-321&show_icons=true&theme=tokyonight&hide_border=true" height="180"/>
+  <img src="https://github-readme-stats.vercel.app/api/top-langs/?username=lxt-321&layout=compact&theme=tokyonight&hide_border=true" height="180"/>
+</p>
+
 ![GitHub Stats](https://github-readme-stats.vercel.app/api?username=lxt-321&show_icons=true&theme=tokyonight)
 ![Top Langs](https://github-readme-stats.vercel.app/api/top-langs/?username=lxt-321&layout=compact&theme=tokyonight)
 ![Visitor](https://visitcount.itsvg.in/api?id=lxt-321)
