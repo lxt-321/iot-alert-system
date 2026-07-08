@@ -1,4 +1,10 @@
+![IoT Alert System](docs/cover.png)
+
 ![System Architecture](docs/architecture.png)
+
+![GitHub Stats](https://github-readme-stats.vercel.app/api?username=lxt-321&show_icons=true&theme=tokyonight)
+![Top Langs](https://github-readme-stats.vercel.app/api/top-langs/?username=lxt-321&layout=compact&theme=tokyonight)
+![Visitor](https://visitcount.itsvg.in/api?id=lxt-321)
 
 # IoT 设备状态上报与告警管理后台
 
@@ -217,4 +223,4 @@ iot-alert-system/
 
 ---
 
-> 💡 提示：本项目仅供学习参考，如用于面试请确保真正理解每个模块的原理。
+
