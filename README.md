@@ -1,3 +1,5 @@
+![System Architecture](docs/architecture.png)
+
 # IoT 设备状态上报与告警管理后台
 
 <div align="center">
